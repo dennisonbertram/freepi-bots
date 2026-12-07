@@ -1,6 +1,6 @@
 # freepi-bots
 
-The FreePi flat bot characters as a small, dependency-free package: 23 body shapes with two bar
+The Freepi flat bot characters as a small, dependency-free package: 23 body shapes with two bar
 eyes, 11 colours, 12 motion clips, working and loading states, and the "exploding" sign-in scene.
 It ships plain JavaScript (`freepi-bots/vanilla`) and React components (`freepi-bots/react`) built
 on the same code.
@@ -121,7 +121,7 @@ The app wins; this package follows it except where noted.
 - Left out: photo avatars (`data:image/` values parse as `isImage` but are not drawn), the organic
   (non-shape) avatars, run-status moods, and the continuous idle eye ticker (wandering gaze and
   random blinks). Eyes rest in each name's own look; use `look()` or a `blink`/`glance` clip.
-- Left out as brand art, not bots: the FreePi logo, wordmark and logo mark.
+- Left out as brand art, not bots: the Freepi logo, wordmark and logo mark.
 - `parseAvatar` has no `shape_N` count from the contracts package; it wraps by the 23 shapes here.
 - Compared with the earlier `rakazo-bot-kit`: the kit palette had 7 colours (now the
   `LEGACY_BOT_COLORS` list, which resolve as custom colours), its eyes were fixed ink `#101014`
