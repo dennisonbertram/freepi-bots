@@ -1,5 +1,6 @@
 /** One-shot motion clips for the shaped bot avatars. CSS keyframes live in styles.css (`fpb-*`). */
-export declare const BOT_CLIPS: readonly ["turn", "squish", "jump", "wiggle", "wave", "shock", "surprise", "popin", "suckout", "blink", "glance", "signature"];
+import type { BotPose } from "./facing.js";
+export declare const BOT_CLIPS: readonly ["turn", "nod", "shake", "lookback", "squish", "jump", "wiggle", "wave", "shock", "surprise", "popin", "suckout", "blink", "glance", "signature"];
 export type BotClip = (typeof BOT_CLIPS)[number];
 /** Play a clip by passing a new object: a changed `key` replays, even with the same `name`. */
 export interface BotClipRequest {
@@ -19,11 +20,12 @@ export interface BotMotionTarget {
     motion: SVGGElement;
     shape: SVGPathElement;
     eyes: SVGGElement;
-    /** Holds the eyes; given a clip-path to the body while they slide off the side in a turn. */
-    eyeClip: SVGGElement;
     /** Carries the eye ink color. */
     ink: SVGGElement;
-    clipUrl: string;
+    /** The facing pose now; turning clips start from it. */
+    pose(): BotPose;
+    /** Sets the facing pose for this frame; `null` springs back to the bot's own facing. */
+    face(pose: BotPose | null): void;
     /** The body path for the current shape, read when a clip ends so a shape change mid-clip is not undone. */
     currentPath(): string;
     setEyeEffect(effect: BotEyeEffect | null): void;

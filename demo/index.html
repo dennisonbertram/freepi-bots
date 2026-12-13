@@ -89,6 +89,10 @@
     <h2>Every shape and colour</h2>
     <table id="grid"></table>
 
+    <h2>Facing</h2>
+    <p>Each direction in <code>BOT_FACINGS</code>. Click a bot to turn it all the way round.</p>
+    <table id="facings"></table>
+
     <h2>Clips, states and eyes</h2>
     <div class="bar" id="controls"></div>
     <div class="stage"><div id="hero"></div><div id="hero-small"></div></div>
@@ -97,7 +101,14 @@
     <div id="scene"><div id="card"><strong>Sign in</strong><br />A card the bots keep out of</div></div>
 
     <script type="module">
-      import { BOT_CLIPS, BOT_EYE_STYLES, BOT_STATES, COLORS, SHAPE_KEYS } from "../dist/index.js";
+      import {
+        BOT_CLIPS,
+        BOT_EYE_STYLES,
+        BOT_FACINGS,
+        BOT_STATES,
+        COLORS,
+        SHAPE_KEYS,
+      } from "../dist/index.js";
       import { mountBot, mountScene } from "../dist/vanilla.js";
 
       // Grid: shapes down, colours across.
@@ -116,6 +127,29 @@
         }
       }
 
+      // Facing: a few shapes in every direction.
+      const facing = document.getElementById("facings");
+      const fhead = facing.insertRow();
+      fhead.insertCell().outerHTML = "<th></th>";
+      for (const f of BOT_FACINGS) fhead.insertCell().outerHTML = `<th scope="col">${f}</th>`;
+      [
+        ["squircle", "violet"],
+        ["heart", "red"],
+        ["cat", "orange"],
+        ["ghost", "cyan"],
+        ["egg", "yellow"],
+      ].forEach(([shape, color]) => {
+        const row = facing.insertRow();
+        row.insertCell().outerHTML = `<th scope="row">${shape}</th>`;
+        for (const f of BOT_FACINGS) {
+          const el = document.createElement("div");
+          el.style.cursor = "pointer";
+          row.insertCell().append(el);
+          const bot = mountBot(el, { shape, color, identity: shape, facing: f, size: 64 });
+          el.addEventListener("click", () => bot.play("turn"));
+        }
+      });
+
       // Hero bot: pick shape and colour, play clips, switch state and eyes.
       const controls = document.getElementById("controls");
       const select = (id, values) => {
@@ -131,14 +165,39 @@
       colorSel.value = "blue";
       const stateSel = select("state", BOT_STATES);
       const eyeSel = select("eyes", BOT_EYE_STYLES);
+      const faceSel = select("facing", BOT_FACINGS);
+      const follow = document.createElement("label");
+      follow.innerHTML = `<input type="checkbox" id="follow" checked /> turn to the pointer`;
+      controls.append(follow);
+      const followBox = follow.querySelector("input");
       const hero = mountBot(document.getElementById("hero"), { shape: "heart", color: "blue", size: 180 });
       const small = mountBot(document.getElementById("hero-small"), { shape: "heart", color: "blue", size: 48 });
       const redraw = () => {
-        const o = { shape: shapeSel.value, color: colorSel.value, state: stateSel.value, eyeStyle: eyeSel.value };
+        const o = {
+          shape: shapeSel.value,
+          color: colorSel.value,
+          state: stateSel.value,
+          eyeStyle: eyeSel.value,
+          facing: faceSel.value,
+          turnToLook: followBox.checked ? 35 : false,
+        };
         hero.update({ ...o, size: 180 });
         small.update({ ...o, size: 48 });
       };
-      for (const s of [shapeSel, colorSel, stateSel, eyeSel]) s.addEventListener("change", redraw);
+      for (const s of [shapeSel, colorSel, stateSel, eyeSel, faceSel, followBox])
+        s.addEventListener("change", redraw);
+      redraw();
+
+      // The hero looks at the pointer (and turns toward it when the box is ticked).
+      const heroEl = document.getElementById("hero");
+      window.addEventListener("pointermove", (e) => {
+        const r = heroEl.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy) || 1;
+        const m = Math.min(1, d / 300);
+        hero.look((dx / d) * m, (dy / d) * m);
+      });
       for (const clip of BOT_CLIPS) {
         const b = document.createElement("button");
         b.type = "button";

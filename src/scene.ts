@@ -23,7 +23,17 @@ const SCENE_SHAPES: ShapeKey[] = [
   "blob",
   "squircle",
 ];
-const IDLE_CLIPS: BotClip[] = ["blink", "glance", "signature", "wiggle", "jump", "squish"];
+const IDLE_CLIPS: BotClip[] = [
+  "blink",
+  "glance",
+  "signature",
+  "wiggle",
+  "jump",
+  "squish",
+  "lookback",
+  "shake",
+  "nod",
+];
 const PALETTE = COLORS.filter((c) => c.id !== "white").map((c) => c.hex);
 
 export interface Box {
@@ -282,6 +292,8 @@ export function mountScene(el: HTMLElement, options: SceneOptions = {}): SceneHa
             color: item.color,
             identity: item.key,
             size: item.w,
+            // The body turns a little toward the pointer as the eyes follow it.
+            turnToLook: 28,
           }),
         });
       } else {

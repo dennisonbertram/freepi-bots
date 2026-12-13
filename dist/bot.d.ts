@@ -1,3 +1,4 @@
+import type { BotFacing } from "./facing.js";
 import type { BotClip, BotEyeStyle, BotState } from "./motion.js";
 export interface BotOptions {
     /** Shape key (`"heart"`) or index. Defaults to the shape in `value`, else `"hex"`. */
@@ -14,6 +15,10 @@ export interface BotOptions {
     state?: BotState;
     /** `bar` (default), `dot`, `spiral` or `x`. */
     eyeStyle?: BotEyeStyle;
+    /** Which way the bot faces: a name from `BOT_FACINGS` or degrees (0 front, 90 its right side). */
+    facing?: BotFacing | number;
+    /** Turn the body toward where the bot looks, up to this many degrees (`true` is 30). Default off. */
+    turnToLook?: boolean | number;
 }
 export interface BotHandle {
     /** Plays a one-shot clip; a new call cancels the running one. */
@@ -22,6 +27,8 @@ export interface BotHandle {
     setEyeStyle(style: BotEyeStyle): void;
     /** Looks toward -1..1 on each axis, or back to the resting look with no arguments. */
     look(x?: number, y?: number): void;
+    /** Turns to face a direction (a name from `BOT_FACINGS` or degrees) and holds it. */
+    face(facing: BotFacing | number): void;
     /** Replaces the options: shape, color, size and so on. */
     update(options: BotOptions): void;
     /** Stops motion and empties the element. */

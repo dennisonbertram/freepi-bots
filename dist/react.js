@@ -9,12 +9,22 @@ import { mountScene } from "./scene.js";
 export function BotAvatar({ className, style, clip, lookAt, ...options }) {
     const ref = useRef(null);
     const handle = useRef(null);
-    const { shape, color, value, identity, size, state, eyeStyle } = options;
+    const { shape, color, value, identity, size, state, eyeStyle, facing, turnToLook } = options;
     useEffect(() => {
         const el = ref.current;
         if (!el)
             return;
-        const h = mountBot(el, { shape, color, value, identity, size, state, eyeStyle });
+        const h = mountBot(el, {
+            shape,
+            color,
+            value,
+            identity,
+            size,
+            state,
+            eyeStyle,
+            facing,
+            turnToLook,
+        });
         handle.current = h;
         return () => {
             h.destroy();
@@ -28,8 +38,18 @@ export function BotAvatar({ className, style, clip, lookAt, ...options }) {
             first.current = false;
             return;
         }
-        handle.current?.update({ shape, color, value, identity, size, state, eyeStyle });
-    }, [shape, color, value, identity, size, state, eyeStyle]);
+        handle.current?.update({
+            shape,
+            color,
+            value,
+            identity,
+            size,
+            state,
+            eyeStyle,
+            facing,
+            turnToLook,
+        });
+    }, [shape, color, value, identity, size, state, eyeStyle, facing, turnToLook]);
     useEffect(() => {
         if (clip)
             handle.current?.play(clip.name);
