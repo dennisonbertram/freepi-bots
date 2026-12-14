@@ -11,6 +11,17 @@ export {
   parseAvatar,
   resolveColor,
 } from "./colors.js";
+export type { BodyPose, BotFacing, BotPose, EyeProjection, PoseDriver } from "./facing.js";
+export {
+  BOT_FACINGS,
+  bodyPose,
+  createPoseDriver,
+  FACE_RADIUS,
+  FACING_YAW,
+  facingYaw,
+  isFront,
+  projectEye,
+} from "./facing.js";
 export type { BotClip, BotClipRequest, BotEyeEffect, BotEyeStyle, BotState } from "./motion.js";
 export {
   BOT_CLIPS,

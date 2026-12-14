@@ -89,6 +89,11 @@
 .fpb-motion {
   transform-origin: 50% 100%;
 }
+/* Facing (see facing.ts): the body narrows, leans and hops here, inside any clip on .fpb-motion. */
+.fpb-face {
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+}
 .fpb-eyes,
 .fpb-eye {
   transform-origin: 50% 50%;

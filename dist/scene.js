@@ -14,7 +14,17 @@ const SCENE_SHAPES = [
     "blob",
     "squircle",
 ];
-const IDLE_CLIPS = ["blink", "glance", "signature", "wiggle", "jump", "squish"];
+const IDLE_CLIPS = [
+    "blink",
+    "glance",
+    "signature",
+    "wiggle",
+    "jump",
+    "squish",
+    "lookback",
+    "shake",
+    "nod",
+];
 const PALETTE = COLORS.filter((c) => c.id !== "white").map((c) => c.hex);
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 /** The palette color nearest to an art color. */
@@ -229,6 +239,8 @@ export function mountScene(el, options = {}) {
                         color: item.color,
                         identity: item.key,
                         size: item.w,
+                        // The body turns a little toward the pointer as the eyes follow it.
+                        turnToLook: 28,
                     }),
                 });
             }

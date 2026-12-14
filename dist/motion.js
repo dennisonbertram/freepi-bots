@@ -1,6 +1,8 @@
-/** One-shot motion clips for the shaped bot avatars. CSS keyframes live in styles.css (`fpb-*`). */
 export const BOT_CLIPS = [
     "turn",
+    "nod",
+    "shake",
+    "lookback",
     "squish",
     "jump",
     "wiggle",
@@ -25,6 +27,8 @@ const CSS_CLIP_MS = {
     suckout: 700,
     surprise: 1300,
 };
+/** Clips that move the facing pose, with their durations. */
+const TURN_MS = { turn: 1100, nod: 900, shake: 950, lookback: 2200 };
 /** Shapes with their own move, by shape key, with its duration. Other shapes play a random clip. */
 export const BOT_SIGNATURE_MS = {
     bell: 1300,
@@ -179,33 +183,41 @@ export function playBotClip(t, name, shapeKey, random = Math.random) {
         later(restore, 800);
         eyeEffect("spiral", 760, 1600);
     }
-    else if (clip === "turn") {
-        t.eyeClip.style.clipPath = t.clipUrl;
-        t.motion.style.transformOrigin = "50% 50%";
-        t.eyes.style.transition = "none";
-        const restore = () => {
-            t.eyeClip.style.clipPath = "";
-            t.motion.style.transform = "";
-            t.motion.style.transformOrigin = "";
-            t.shape.style.filter = "";
-            t.eyes.style.transform = "";
-            t.eyes.style.opacity = "";
-            t.eyes.style.transition = "";
-        };
-        undo.push(restore);
-        frames(1100, (u) => {
-            // Ease in and out, then one full turn: eyes slide off one side and return from the other.
-            const k = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-            const theta = k * 2 * Math.PI;
-            const c = Math.cos(theta);
-            const s = Math.sin(theta);
-            t.motion.style.transform = `translateY(${f1(-Math.sin(Math.PI * u) * 10)}px) scaleX(${(0.78 + 0.22 * Math.abs(c)).toFixed(3)}) rotate(${f1(s * 4)}deg)`;
-            t.shape.style.filter = c < 0 ? `brightness(${(1 + 0.18 * c).toFixed(2)})` : "";
-            t.eyes.style.opacity = c > 0 ? "1" : "0";
-            t.eyes.style.transform = `translateX(${f1(s * 70)}px) scaleX(${Math.max(c, 0.05).toFixed(3)})`;
+    else if (clip === "turn" || clip === "nod" || clip === "shake" || clip === "lookback") {
+        const from = t.pose();
+        const ms = TURN_MS[clip];
+        // Turn away from the side the bot already faces, so a bot turned right spins right.
+        const dir = from.yaw < 0 ? -1 : 1;
+        // The class has no keyframes; it marks the clip (and pauses the working chug) while it plays.
+        css(clip, ms);
+        undo.push(() => t.face(null));
+        frames(ms, (u) => {
+            if (u >= 1)
+                return t.face(null);
+            let yaw = from.yaw;
+            let pitch = from.pitch;
+            if (clip === "turn") {
+                // Ease in and out through one full turn: the eyes slide off one side and come back round.
+                yaw += dir * 360 * (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
+            }
+            else if (clip === "nod") {
+                pitch += 30 * Math.sin(2 * Math.PI * 2 * u) * (1 - 0.45 * u) * (u < 0.06 ? u / 0.06 : 1);
+            }
+            else if (clip === "shake") {
+                yaw += 34 * Math.sin(2 * Math.PI * 2.5 * u) * (1 - u) ** 0.6;
+            }
+            else {
+                // Look over the shoulder: round to the back, a peek either way, then home.
+                const out = Math.min(u / 0.32, 1);
+                const home = Math.max((u - 0.7) / 0.3, 0);
+                const ease = (k) => k * k * (3 - 2 * k);
+                const peek = u > 0.38 && u < 0.66 ? 14 * Math.sin(((u - 0.38) / 0.28) * 2 * Math.PI) : 0;
+                yaw += dir * (180 * ease(out) * (1 - ease(home)) + peek);
+            }
+            t.face({ yaw, pitch });
         });
-        later(restore, 1100);
-        eyeEffect("spiral", 1150, 1300);
+        if (clip === "turn")
+            eyeEffect("spiral", ms + 50, 1300);
     }
     else if (clip in CSS_CLIP_MS) {
         css(clip, CSS_CLIP_MS[clip]);

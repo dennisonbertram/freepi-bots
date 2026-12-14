@@ -3,6 +3,7 @@ import type { BotOptions } from "./bot.js";
 import type { BotClipRequest } from "./motion.js";
 import type { SceneOptions } from "./scene.js";
 export type { BotOptions as BotAvatarOptions } from "./bot.js";
+export type { BotFacing } from "./facing.js";
 export type { BotClip, BotClipRequest, BotEyeStyle, BotState } from "./motion.js";
 export interface BotAvatarProps extends BotOptions {
     className?: string;

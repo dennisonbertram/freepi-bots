@@ -45,8 +45,8 @@ const card = useRef<HTMLDivElement>(null);
 ```
 
 `BotAvatar` props: `shape` (key or index), `color` (palette id, name or hex), `value` (the Bots app
-avatar string, `"#2A92FE::shape_3"`), `identity`, `size`, `state`, `eyeStyle`, `clip`, `lookAt`,
-`className`, `style`. It draws in an effect, so the box is empty during server rendering. Pass a
+avatar string, `"#2A92FE::shape_3"`), `identity`, `size`, `state`, `eyeStyle`, `facing`,
+`turnToLook`, `clip`, `lookAt`, `className`, `style`. It draws in an effect, so the box is empty during server rendering. Pass a
 new `clip.key` to replay a clip.
 
 ## Vanilla JS
@@ -60,6 +60,7 @@ bot.play("squish");        // one-shot clip
 bot.setState("working");   // idle | working | loading
 bot.setEyeStyle("x");      // bar | dot | spiral | x
 bot.look(0.5, -0.2);       // -1..1 on each axis; bot.look() returns to rest
+bot.face("quarter-right"); // turns and holds; see Facing below
 bot.update({ shape: "star", color: "red", size: 96 });
 bot.destroy();
 
@@ -71,10 +72,11 @@ const scene = mountScene(el, { keepOut: [cardElement] });
 
 - `freepi-bots`: `SHAPES`, `SHAPE_KEYS`, `resolveShape`, `VIEWBOX`, `EYES`, `COLORS`, `AUTO_COLORS`,
   `LEGACY_BOT_COLORS`, `resolveColor`, `parseAvatar`, `eyeTone`, `BOT_CLIPS`, `BOT_STATES`,
-  `BOT_EYE_STYLES`, `BOT_SIGNATURE_MS`, `playBotClip`, `mountBot`, `mountScene`, and the scene
-  placement helpers `place`, `avoid`, `mirrorBelow`, plus all types.
-- `freepi-bots/vanilla`: `mountBot`, `mountScene` and their option and handle types.
-- `freepi-bots/react`: `BotAvatar`, `BotScene` and the clip, state and eye-style types.
+  `BOT_EYE_STYLES`, `BOT_SIGNATURE_MS`, `BOT_FACINGS`, `playBotClip`, `mountBot`, `mountScene`, the
+  scene placement helpers `place`, `avoid`, `mirrorBelow`, and the facing math `FACING_YAW`,
+  `facingYaw`, `projectEye`, `bodyPose`, `isFront`, `createPoseDriver`, plus all types.
+- `freepi-bots/vanilla`: `mountBot`, `mountScene`, `BOT_FACINGS` and their option and handle types.
+- `freepi-bots/react`: `BotAvatar`, `BotScene` and the clip, state, eye-style and facing types.
 - `freepi-bots/styles.css`: keyframes, state rules and theme variables.
 
 ### Shapes (23, in stored-index order)
@@ -90,12 +92,30 @@ white `#FFFFFF`, violet `#A97EFE`, green `#00C972`, orange `#FF781C`, cyan `#1CC
 resolve to red). Other 3 or 6 digit hexes draw as custom colours. White draws with
 `--fpb-white`, so it stays visible on a light page.
 
-### Clips (12)
+### Clips (15)
 
-turn, squish, jump, wiggle, wave, shock, surprise, popin, suckout, blink, glance, signature.
+turn, nod, shake, lookback, squish, jump, wiggle, wave, shock, surprise, popin, suckout, blink,
+glance, signature. `turn` spins all the way round, `nod` and `shake` say yes and no, and
+`lookback` turns to look over its shoulder and comes back; all four start from, and return to, the
+bot's facing.
 `signature` plays the shape's own move (bell, heart, star, ghost, cloud, jelly, egg, sparkle,
 diamond, teardrop, flower) and a random clip for other shapes. States: `idle`, `working` (a chugging
 loop with steam), `loading` (three bouncing dots). Eye styles: `bar`, `dot`, `spiral`, `x`.
+
+### Facing
+
+A bot can face away from the viewer. The body stays flat; the eyes ride on an imagined head behind
+it, so a turned bot shows its eyes slid toward one side, the near eye full width and the far one
+squeezed. Side-on only one eye shows, and from the back none do and the body is a little darker.
+A spring moves between facings, so a turn leans into the move, hops on fast turns and settles
+with a small overshoot.
+
+- `facing`: a name from `BOT_FACINGS` (`front`, `quarter-left`, `quarter-right`, `left`, `right`,
+  `back`) or degrees (0 is front, positive turns to the viewer's right). `bot.face(f)` turns to it.
+- `turnToLook`: the body turns toward where the bot looks, by up to this many degrees (`true` is
+  30). Off by default, so `look()` still moves only the eyes. The sign-in scene turns it on, and
+  its idle clips include `lookback`, `shake` and `nod`.
+- Under `prefers-reduced-motion` a bot jumps straight to its new facing.
 
 ## Theme
 
@@ -117,6 +137,10 @@ These hold in every state, and `test/bot.test.ts` checks the CSS for them:
 ## Differences from the Bots app
 
 The app wins; this package follows it except where noted.
+
+- Added here first, not yet in the app: facing (`facing`, `face()`, `turnToLook`), the `nod`,
+  `shake` and `lookback` clips, and a `turn` rebuilt on facing (per-eye depth instead of one
+  sliding eye group). The scene's bots turn toward the pointer and play the new clips when idle.
 
 - Left out: photo avatars (`data:image/` values parse as `isImage` but are not drawn), the organic
   (non-shape) avatars, run-status moods, and the continuous idle eye ticker (wandering gaze and

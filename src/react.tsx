@@ -7,6 +7,7 @@ import type { SceneOptions } from "./scene.js";
 import { mountScene } from "./scene.js";
 
 export type { BotOptions as BotAvatarOptions } from "./bot.js";
+export type { BotFacing } from "./facing.js";
 export type { BotClip, BotClipRequest, BotEyeStyle, BotState } from "./motion.js";
 
 export interface BotAvatarProps extends BotOptions {
@@ -25,12 +26,22 @@ export interface BotAvatarProps extends BotOptions {
 export function BotAvatar({ className, style, clip, lookAt, ...options }: BotAvatarProps) {
   const ref = useRef<HTMLDivElement>(null);
   const handle = useRef<BotHandle | null>(null);
-  const { shape, color, value, identity, size, state, eyeStyle } = options;
+  const { shape, color, value, identity, size, state, eyeStyle, facing, turnToLook } = options;
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const h = mountBot(el, { shape, color, value, identity, size, state, eyeStyle });
+    const h = mountBot(el, {
+      shape,
+      color,
+      value,
+      identity,
+      size,
+      state,
+      eyeStyle,
+      facing,
+      turnToLook,
+    });
     handle.current = h;
     return () => {
       h.destroy();
@@ -44,8 +55,18 @@ export function BotAvatar({ className, style, clip, lookAt, ...options }: BotAva
       first.current = false;
       return;
     }
-    handle.current?.update({ shape, color, value, identity, size, state, eyeStyle });
-  }, [shape, color, value, identity, size, state, eyeStyle]);
+    handle.current?.update({
+      shape,
+      color,
+      value,
+      identity,
+      size,
+      state,
+      eyeStyle,
+      facing,
+      turnToLook,
+    });
+  }, [shape, color, value, identity, size, state, eyeStyle, facing, turnToLook]);
 
   useEffect(() => {
     if (clip) handle.current?.play(clip.name);

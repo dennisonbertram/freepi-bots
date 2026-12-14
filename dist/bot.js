@@ -1,5 +1,6 @@
 /** Renders one flat bot as plain SVG into an element. Ported from the Bots app's BotAvatar. */
 import { eyeTone, parseAvatar, resolveColor } from "./colors.js";
+import { bodyPose, createPoseDriver, facingYaw, isFront, projectEye } from "./facing.js";
 import { playBotClip } from "./motion.js";
 import { CENTER, EYES, gazeTravel, resolveShape, SHAPES, VIEWBOX } from "./shapes.js";
 const C = CENTER;
@@ -65,17 +66,31 @@ function glyph(style) {
             return `<rect x="${-EYES.width / 2}" y="${-EYES.height / 2}" width="${EYES.width}" height="${EYES.height}" rx="${EYES.width / 2}"/>`;
     }
 }
-function eyePlace(r, side, gaze) {
+const FRONT = { yaw: 0, pitch: 0 };
+/** The transform for one eye's group, and whether it shows, at the given gaze and facing pose. */
+function eyePlace(r, side, gaze, pose = FRONT) {
     const rest = restingLook(r.seed);
     const travel = gazeTravel(r.shape);
     const gx = clamp((gaze?.x ?? 0) + rest.x, -1, 1);
     const gy = clamp((gaze?.y ?? 0) + rest.y, -1, 1);
     const cx = side < 0 ? EYES.leftCx : EYES.rightCx;
-    return `translate(${r2(cx + gx * travel.x)} ${r2(EYES.cy + gy * travel.y)}) rotate(${r2(clamp(rest.lean, -45, 45))})`;
+    const x = cx + gx * travel.x;
+    const y = EYES.cy + gy * travel.y;
+    const lean = `rotate(${r2(clamp(rest.lean, -45, 45))})`;
+    if (isFront(pose))
+        return { transform: `translate(${r2(x)} ${r2(y)}) ${lean}`, visible: true };
+    const p = projectEye(x, y, pose);
+    return {
+        transform: `translate(${r2(p.x)} ${r2(p.y)}) scale(${r2(p.sx)} ${r2(p.sy)}) ${lean}`,
+        visible: p.visible,
+    };
 }
-function eyes(r, style, gaze) {
+function eyes(r, style, gaze, pose = FRONT) {
     return [-1, 1]
-        .map((side) => `<g class="fpb-eye" style="--sx:${side}"><g transform="${eyePlace(r, side, gaze)}">${glyph(style)}</g></g>`)
+        .map((side) => {
+        const at = eyePlace(r, side, gaze, pose);
+        return `<g class="fpb-eye" style="--sx:${side}"><g transform="${at.transform}"${at.visible ? "" : ' opacity="0"'}>${glyph(style)}</g></g>`;
+    })
         .join("");
 }
 /** The drawing only motion needs: steam, puffs, loader dots, and each shape's own props. */
@@ -116,6 +131,11 @@ export function mountBot(el, options = {}) {
     let stop;
     let scene;
     let ink;
+    let faceEl;
+    let shapeEl;
+    let clipEl;
+    let pose = { ...FRONT };
+    let poseVel = { ...FRONT };
     const render = () => {
         stop?.();
         stop = undefined;
@@ -123,24 +143,70 @@ export function mountBot(el, options = {}) {
         const path = SHAPES[r.shape];
         el.classList.add("fpb-bot");
         el.style.width = el.style.height = `${r.size}px`;
-        el.innerHTML = `<svg viewBox="${VIEWBOX}" aria-hidden="true" class="fpb-tone-${eyeTone(r.hex)}" style="width:${r.size}px;height:${r.size}px;--fpb-color:${r.paint}">${moving ? `<defs><clipPath id="${id}-clip"><path d="${path}"/></clipPath></defs>` : ""}<g class="fpb-scene" data-state="${r.state}" data-eyes="${r.eyeStyle}" data-gone="${gone}">${before}<g class="fpb-motion"><g>${moving && r.shape === "bell"
+        el.innerHTML = `<svg viewBox="${VIEWBOX}" aria-hidden="true" class="fpb-tone-${eyeTone(r.hex)}" style="width:${r.size}px;height:${r.size}px;--fpb-color:${r.paint}">${moving ? `<defs><clipPath id="${id}-clip"><path d="${path}"/></clipPath></defs>` : ""}<g class="fpb-scene" data-state="${r.state}" data-eyes="${r.eyeStyle}" data-gone="${gone}">${before}<g class="fpb-motion"><g class="fpb-face">${moving && r.shape === "bell"
             ? `<circle class="fpb-clapper fpb-ink" cx="${C}" cy="${C + 120}" r="13"/>`
             : ""}<path class="fpb-shape" d="${path}" fill="${r.paint}"/>${moving && r.shape === "diamond"
             ? `<g clip-path="url(#${id}-clip)"><path class="fpb-sheen fpb-ink" d="M-60 -20h34l-60 280h-34z" opacity=".55"/></g>`
-            : ""}<g class="fpb-eyeclip"><g class="fpb-eyes"><g class="fpb-eyeink fpb-ink">${eyes(r, r.eyeStyle, gaze)}</g></g></g></g></g>${after}</g></svg>`;
+            : ""}<g class="fpb-eyeclip"><g class="fpb-eyes"><g class="fpb-eyeink fpb-ink">${eyes(r, r.eyeStyle, gaze, pose)}</g></g></g></g></g>${after}</g></svg>`;
         scene = el.querySelector(".fpb-scene");
         ink = el.querySelector(".fpb-eyeink");
+        faceEl = el.querySelector(".fpb-face");
+        shapeEl = el.querySelector(".fpb-shape");
+        clipEl = el.querySelector(".fpb-eyeclip");
+        paintBody();
     };
+    /** Writes the facing pose into the body group; the eyes follow in `paintEyes`. */
+    const paintBody = () => {
+        const body = bodyPose(pose, poseVel);
+        faceEl.style.transform = body.transform;
+        shapeEl.style.filter = body.shade < 1 ? `brightness(${body.shade.toFixed(2)})` : "";
+        // Turned eyes can slide past the edge of the body, so they are clipped to it.
+        clipEl.style.clipPath = isFront(pose) ? "" : `url(#${id}-clip)`;
+    };
+    const paintEyes = () => {
+        const groups = ink.querySelectorAll(".fpb-eye > g");
+        [-1, 1].forEach((side, i) => {
+            const at = eyePlace(r, side, gaze, pose);
+            groups[i]?.setAttribute("transform", at.transform);
+            if (at.visible)
+                groups[i]?.removeAttribute("opacity");
+            else
+                groups[i]?.setAttribute("opacity", "0");
+        });
+    };
+    const driver = createPoseDriver((next, vel) => {
+        pose = next;
+        poseVel = vel;
+        // The clip path a turned bot needs is only drawn once it moves.
+        if (!moving && !isFront(pose)) {
+            moving = true;
+            render();
+        }
+        paintBody();
+        paintEyes();
+    });
+    const lookTurn = () => opts.turnToLook === true ? 30 : typeof opts.turnToLook === "number" ? opts.turnToLook : 0;
+    /** The pose the bot settles into: its facing, turned toward its gaze when `turnToLook` is on. */
+    const restPose = () => {
+        const turn = lookTurn();
+        return {
+            yaw: facingYaw(opts.facing) + (gaze?.x ?? 0) * turn,
+            pitch: (gaze?.y ?? 0) * turn * 0.4,
+        };
+    };
+    const settle = () => driver.target(restPose(), reduced());
     const setEyeEffect = (next) => {
         const style = next ?? r.eyeStyle;
         scene.setAttribute("data-eyes", style);
-        ink.innerHTML = eyes(r, style, gaze);
+        ink.innerHTML = eyes(r, style, gaze, pose);
     };
     const setGone = (next) => {
         gone = next;
         scene.setAttribute("data-gone", String(next));
     };
     render();
+    if (!isFront(restPose()))
+        driver.target(restPose(), true);
     return {
         play(clip) {
             if (reduced()) {
@@ -162,11 +228,11 @@ export function mountBot(el, options = {}) {
             stop = playBotClip({
                 scene,
                 motion: q(".fpb-motion"),
-                shape: el.querySelector(".fpb-shape"),
+                shape: shapeEl,
                 eyes: q(".fpb-eyes"),
-                eyeClip: q(".fpb-eyeclip"),
                 ink,
-                clipUrl: `url(#${id}-clip)`,
+                pose: () => driver.pose(),
+                face: (p) => driver.drive(p),
                 currentPath: () => SHAPES[r.shape],
                 setEyeEffect,
                 setGone,
@@ -181,10 +247,13 @@ export function mountBot(el, options = {}) {
         look(x, y) {
             gaze =
                 x === undefined || y === undefined ? undefined : { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
-            const groups = ink.querySelectorAll(".fpb-eye > g");
-            [-1, 1].forEach((side, i) => {
-                groups[i]?.setAttribute("transform", eyePlace(r, side, gaze));
-            });
+            paintEyes();
+            if (lookTurn())
+                settle();
+        },
+        face(facing) {
+            opts = { ...opts, facing };
+            settle();
         },
         update(next) {
             opts = next;
@@ -192,8 +261,10 @@ export function mountBot(el, options = {}) {
             if (r.state !== "idle")
                 moving = true;
             render();
+            settle();
         },
         destroy() {
+            driver.stop();
             stop?.();
             stop = undefined;
             el.innerHTML = "";
